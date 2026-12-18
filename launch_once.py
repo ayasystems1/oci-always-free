@@ -116,40 +116,45 @@ images = compute.list_images(
 ).data
 image = images[0]
 
-for ad in ads:
-    try:
-        resp = compute.launch_instance(
-            oci.core.models.LaunchInstanceDetails(
-                availability_domain=ad,
-                compartment_id=compartment_id,
-                display_name="bridging-staging",
-                shape="VM.Standard.A1.Flex",
-                shape_config=oci.core.models.LaunchInstanceShapeConfigDetails(ocpus=2.0, memory_in_gbs=12.0),
-                source_details=oci.core.models.InstanceSourceViaImageDetails(
-                    image_id=image.id,
-                    boot_volume_size_in_gbs=100,
-                ),
-                create_vnic_details=oci.core.models.CreateVnicDetails(
-                    subnet_id=subnet.id,
-                    assign_public_ip=True,
-                ),
-                metadata={"ssh_authorized_keys": ssh_pub_key},
+for round_num in range(1, 5):
+    for ad in ads:
+        try:
+            resp = compute.launch_instance(
+                oci.core.models.LaunchInstanceDetails(
+                    availability_domain=ad,
+                    compartment_id=compartment_id,
+                    display_name="bridging-staging",
+                    shape="VM.Standard.A1.Flex",
+                    shape_config=oci.core.models.LaunchInstanceShapeConfigDetails(ocpus=2.0, memory_in_gbs=12.0),
+                    source_details=oci.core.models.InstanceSourceViaImageDetails(
+                        image_id=image.id,
+                        boot_volume_size_in_gbs=100,
+                    ),
+                    create_vnic_details=oci.core.models.CreateVnicDetails(
+                        subnet_id=subnet.id,
+                        assign_public_ip=True,
+                    ),
+                    metadata={"ssh_authorized_keys": ssh_pub_key},
+                )
             )
-        )
-        inst = resp.data
-        print(f"SUCCESS! Launched in {ad}: {inst.id}")
-        for _ in range(24):
-            cur = compute.get_instance(inst.id).data
-            if cur.lifecycle_state == "RUNNING":
-                vnic_atts = compute.list_vnic_attachments(compartment_id=compartment_id, instance_id=inst.id).data
-                if vnic_atts:
-                    vnic = network.get_vnic(vnic_atts[0].vnic_id).data
-                    print(f"RUNNING! Public IP: {vnic.public_ip}")
-                sys.exit(0)
-            time.sleep(5)
-        sys.exit(0)
-    except oci.exceptions.ServiceError as e:
-        print(f"{ad}: {e.status} {e.code} - {e.message}")
-    time.sleep(4)
+            inst = resp.data
+            print(f"SUCCESS! Launched in {ad}: {inst.id}")
+            for _ in range(24):
+                cur = compute.get_instance(inst.id).data
+                if cur.lifecycle_state == "RUNNING":
+                    vnic_atts = compute.list_vnic_attachments(compartment_id=compartment_id, instance_id=inst.id).data
+                    if vnic_atts:
+                        vnic = network.get_vnic(vnic_atts[0].vnic_id).data
+                        print(f"RUNNING! Public IP: {vnic.public_ip}")
+                    sys.exit(0)
+                time.sleep(5)
+            sys.exit(0)
+        except oci.exceptions.ServiceError as e:
+            print(f"[Round {round_num}] {ad}: {e.status} {e.code} - {e.message}")
+            if e.status == 429:
+                time.sleep(25)
+        time.sleep(6)
+    if round_num < 4:
+        time.sleep(45)
 
-print("No capacity in this 15-min run; will retry automatically on next schedule.")
+print("No capacity in this 5-min window; will retry automatically on next schedule.")

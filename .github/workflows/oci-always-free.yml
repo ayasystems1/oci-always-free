@@ -2,8 +2,12 @@ name: OCI Always Free Launcher
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
+
+concurrency:
+  group: oci-always-free-launch
+  cancel-in-progress: false
 
 jobs:
   launch:
