@@ -9,6 +9,10 @@ concurrency:
   group: oci-always-free-launch
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  issues: write
+
 jobs:
   launch:
     runs-on: ubuntu-latest
@@ -32,3 +36,13 @@ jobs:
           OCI_KEY_PEM: ${{ secrets.OCI_KEY_PEM }}
           OCI_SSH_PUBKEY: ${{ secrets.OCI_SSH_PUBKEY }}
         run: python launch_once.py
+
+      - name: Notify via GitHub Issue Email when VM is Ready
+        if: hashFiles('/tmp/vm_ready.txt') != '' || success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f /tmp/vm_ready.txt ]; then
+            BODY=$(cat /tmp/vm_ready.txt)
+            gh issue create --title "OCI Always Free VM Ready (bridging-staging)" --body "$BODY"
+          fi

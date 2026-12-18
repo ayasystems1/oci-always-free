@@ -146,6 +146,10 @@ for round_num in range(1, 5):
                     if vnic_atts:
                         vnic = network.get_vnic(vnic_atts[0].vnic_id).data
                         print(f"RUNNING! Public IP: {vnic.public_ip}")
+                        pathlib.Path("/tmp/vm_ready.txt").write_text(
+                            f"Instance ID: {inst.id}\nAD: {ad}\nPublic IP: {vnic.public_ip}\n",
+                            encoding="utf-8",
+                        )
                     sys.exit(0)
                 time.sleep(5)
             sys.exit(0)
